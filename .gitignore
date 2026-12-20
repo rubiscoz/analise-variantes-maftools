@@ -1,0 +1,10 @@
+/.quarto/
+/_output/
+/.Rhistory
+/.Rproj.user/
+
+**/*.quarto_ipynb
+
+/data/*
+!/data/.gitkeep
+/results/

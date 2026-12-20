@@ -1,0 +1,694 @@
+## Prática em R com o TCGA-STAD {.pratica}
+
+:::::: columns
+::::: {.column width="50%"}
+
+**Adenocarcinoma gástrico**
+
+Em quais genes encontramos alterações com mais frequência nas 431 amostras da análise?
+
+**Preparação**
+
+Abra a pasta do projeto no RStudio. Coloque o arquivo `TCGA-STAD.maf.gz` em `data/` e abra `scripts/analise_stad.R`.
+
+:::::
+::::: {.column width="50%"}
+
+**Importação e coorte**
+
+```r
+library(maftools)
+library(data.table)
+packageVersion("maftools")
+
+maf_file <- "data/TCGA-STAD.maf.gz"
+stopifnot(file.exists(maf_file))
+stad <- read.maf(maf = maf_file)
+stad
+```
+
+O objeto `stad` reúne as variantes anotadas e os resumos da coorte.
+
+::: takeaway
+Qual comando lê o arquivo MAF?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- O comando read.maf() lê o arquivo e guardamos o resultado em stad.
+- Retome a tabela fictícia. Uma linha associa uma variante a uma amostra. Um mesmo tumor pode aparecer em várias linhas. O arquivo já contém chamadas de variantes.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## O que o read.maf() informa? {.pratica}
+
+:::::: columns
+::::: {.column width="50%"}
+
+```text
+-Reading
+-Validating
+-Silent variants: 45460
+-Summarizing
+--Possible FLAGS among top ten genes:
+  TTN
+  MUC16
+  SYNE1
+  FLG
+-Processing clinical data
+--Missing clinical data
+-Finished in 18.8s elapsed (12.6s cpu)
+```
+
+O programa concluiu a leitura em 18,8 segundos. A análise recebeu apenas o MAF, sem tabela clínica.
+
+:::::
+::::: {.column width="50%"}
+
+**Variantes silenciosas e FLAGS**
+
+```r
+nrow(stad@maf.silent)
+table(stad@maf.silent$Variant_Classification)
+```
+
+O pacote separou **45.460 registros** da tabela principal. A tabela de classes mostra quais anotações entram nesse grupo.
+
+::: takeaway
+A leitura terminou mesmo sem os dados clínicos?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- Sim. A palavra Finished mostra que a leitura terminou.
+- Mostre que o grupo silent pode incluir outras classes além das sinônimas. FLAGS sinaliza genes que acumulam variantes com frequência. Genes longos oferecem mais posições para mutações. A sinalização pede cautela e não justifica excluir o gene automaticamente.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Quantas variantes e quantas amostras? {.pratica}
+
+:::::: columns
+::::: {.column width="50%"}
+
+**TP53 na coorte**
+
+| Medida | Contagem |
+|:--|--:|
+| Amostras analisadas | 431 |
+| Amostras com alteração em TP53 | 197 |
+| Registros no gráfico de VAF de TP53 | 211 |
+
+Cada amostra entra uma única vez no cálculo da frequência do gene. Assim, 197 de 431 correspondem a **45,7%**.
+
+:::::
+::::: {.column width="50%"}
+
+**Eventos e amostras**
+
+```r
+gene_summary <- getGeneSummary(stad)
+sample_summary <- getSampleSummary(stad)
+
+gene_summary[Hugo_Symbol == "TP53",
+  .(total, MutatedSamples)]
+
+summary(sample_summary$total)
+```
+
+Compare a contagem de eventos em `total` com a de amostras em `MutatedSamples`.
+
+::: takeaway
+Se encontramos duas mutações em TP53 na mesma amostra, quantas amostras têm mutação?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- Uma amostra. Contamos duas mutações, mas as duas pertencem ao mesmo tumor.
+- O tumor contribui com dois eventos e uma amostra. Confira também quantas variantes têm contagens válidas para calcular a VAF. Os 211 registros vêm do gráfico de VAF.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Panorama mutacional das 431 amostras {.pratica}
+
+:::::: columns
+::::: {.column width="60%"}
+
+<img src="figures/pratica/summatyplot.png" alt="Panorama mutacional das 431 amostras na coorte TCGA-STAD">
+
+:::::
+::::: {.column width="40%"}
+
+**Mediana e dispersão**
+
+```r
+plotmafSummary(
+  maf = stad, rmOutlier = FALSE,
+  addStat = "median",
+  dashboard = TRUE
+)
+```
+
+Predominam as variantes *missense*. A mediana é de **97 variantes por amostra**. Algumas amostras apresentam milhares de eventos.
+
+::: takeaway
+Todas as amostras têm o mesmo número de variantes?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- Não. No gráfico inferior esquerdo, algumas barras são muito mais altas que as outras.
+- Leia o painel inferior esquerdo. A média é sensível a valores extremos. Peça à turma que compare média e mediana no resumo anterior. A contagem bruta não expressa mutações por megabase.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Os 20 genes mais frequentes {.pratica}
+
+:::::: columns
+::::: {.column width="60%"}
+
+<img src="figures/pratica/oncoplot20.png" alt="Os 20 genes mais frequentes na coorte TCGA-STAD">
+
+:::::
+::::: {.column width="40%"}
+
+**Recorrência e seleção**
+
+```r
+oncoplot(maf = stad, top = 20)
+```
+
+**392 de 431 amostras (90,95%)** têm ao menos uma alteração nesses genes. TTN aparece em 51% das amostras e TP53 em 46%.
+
+::: takeaway
+Qual gene aparece alterado em mais amostras, TTN ou TP53?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- TTN aparece em 51% e TP53 em 46% das amostras.
+- Leia uma coluna como uma amostra e uma linha como um gene. A cor indica a classe da alteração. Retome FLAGS e discuta tamanho gênico, taxa de mutação de fundo e evidência funcional.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Dez genes de interesse no câncer gástrico {.pratica}
+
+:::::: columns
+::::: {.column width="60%"}
+
+<img src="figures/pratica/oncoplot-cg.png" alt="Dez genes de interesse no câncer gástrico na coorte TCGA-STAD">
+
+:::::
+::::: {.column width="40%"}
+
+**Painel e denominador**
+
+```r
+genes_gac <- c(
+  "TP53", "ARID1A", "PIK3CA",
+  "CDH1", "KRAS", "CTNNB1",
+  "RHOA", "ERBB2", "APC", "SMAD4"
+)
+oncoplot(maf = stad,
+         genes = genes_gac,
+         fontSize = 0.9)
+```
+
+O painel inclui alterações em **347 de 431 amostras (80,51%)**. ARID1A aparece em 27% e PIK3CA em 16%.
+
+::: takeaway
+Neste painel, qual gene aparece em mais amostras, ARID1A ou PIK3CA?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- ARID1A aparece em 27% das amostras e PIK3CA em 16%.
+- A coorte continua a mesma. Mudamos os genes que contam para o numerador. Uma coluna vazia indica ausência de eventos representados naquele painel.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Transições e transversões {.pratica}
+
+:::::: columns
+::::: {.column width="60%"}
+
+<img src="figures/pratica/TVTI.png" alt="Transições e transversões na coorte TCGA-STAD">
+
+:::::
+::::: {.column width="40%"}
+
+**Classes de substituição**
+
+```r
+stad_titv <- titv(
+  maf = stad, plot = FALSE,
+  useSyn = TRUE
+)
+plotTiTv(res = stad_titv)
+```
+
+C>T é a substituição predominante. É uma transição porque citosina e timina são pirimidinas. Aqui incluímos variantes sinônimas.
+
+::: takeaway
+Qual barra é a mais alta no gráfico superior esquerdo?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- A de C>T, que representa a troca de citosina por timina.
+- C>A é uma transversão, pois troca uma pirimidina por uma purina. Cada barra inferior mostra as proporções em uma amostra. O predomínio de C>T sozinho não identifica um processo mutacional específico.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Onde se concentram as variantes de TP53? {.pratica}
+
+:::::: columns
+::::: {.column width="60%"}
+
+<img src="figures/pratica/lolliplot-hot.png" alt="Onde se concentram as variantes de TP53? na coorte TCGA-STAD">
+
+:::::
+::::: {.column width="40%"}
+
+**Posições recorrentes**
+
+```r
+lollipopPlot(
+  maf = stad, gene = "TP53",
+  AACol = "HGVSp_Short",
+  showMutationRate = TRUE,
+  labelPos = c(175, 245, 248, 249,
+               273, 282)
+)
+```
+
+A posição **175** concentra o maior número de eventos. A maioria das posições apresenta poucos registros.
+
+::: takeaway
+Em qual posição de TP53 está a haste mais alta?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- Na posição 175. A haste mais alta indica o maior número de eventos.
+- O eixo horizontal indica a posição do aminoácido. A altura conta eventos naquela posição. Compare o pico em 175 com as posições vizinhas. A recorrência sugere um ponto de interesse para investigação funcional.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Onde se concentram as variantes de PIK3CA? {.pratica}
+
+:::::: columns
+::::: {.column width="60%"}
+
+<img src="figures/pratica/lolliplot-pik3ca.png" alt="Onde se concentram as variantes de PIK3CA? na coorte TCGA-STAD">
+
+:::::
+::::: {.column width="40%"}
+
+**Posições recorrentes**
+
+```r
+lollipopPlot(
+  maf = stad, gene = "PIK3CA",
+  AACol = "HGVSp_Short",
+  showMutationRate = TRUE,
+  labelPos = c(542, 545, 1047)
+)
+```
+
+As posições **542 e 545** ficam próximas na sequência. O maior pico aparece em **1047**, perto da extremidade final da proteína.
+
+::: takeaway
+Em PIK3CA, qual posição tem mais eventos, 545 ou 1047?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- A posição 1047. Compare a altura das duas hastes.
+- A taxa de 15,55% considera amostras com alteração em qualquer posição do gene. A haste em 1047 reúne eventos naquele resíduo. Observe que os eixos dos dois gráficos têm escalas diferentes.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Como calcular a VAF no tumor? {.pratica}
+
+:::::: columns
+::::: {.column width="50%"}
+
+**Exemplo didático**
+
+| Leituras | Contagem |
+|:--|--:|
+| Alelo de referência (REF) | 70 |
+| Alelo alternativo (ALT) | 30 |
+
+**VAF = ALT / (REF + ALT)**
+
+30 / (70 + 30) = **0,30 ou 30%**
+
+A VAF mede a proporção de leituras que sustentam o alelo alternativo.
+
+:::::
+::::: {.column width="50%"}
+
+**Leituras e profundidade**
+
+```r
+stad@data[, allele_depth :=
+  t_ref_count + t_alt_count]
+
+stad@data[, t_vaf := fifelse(
+  is.finite(allele_depth) &
+  t_ref_count >= 0 & t_alt_count >= 0 &
+  allele_depth > 0,
+  t_alt_count / allele_depth, NA_real_
+)]
+```
+
+A soma REF + ALT pode diferir de `t_depth`. Confira as contagens antes de escolher o denominador.
+
+::: takeaway
+De cada 100 leituras do exemplo, quantas mostram a variante?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- São 30 leituras. As outras 70 mostram o alelo de referência.
+- Sem leituras informativas, a razão é indefinida. Use NA. Diferencie esse caso de uma posição com cobertura e nenhuma leitura alternativa.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## VAF nos sete genes selecionados {.pratica}
+
+:::::: columns
+::::: {.column width="60%"}
+
+<img src="figures/pratica/vafplot-gc.png" alt="VAF nos sete genes selecionados na coorte TCGA-STAD">
+
+:::::
+::::: {.column width="40%"}
+
+**Pureza tumoral e número de cópias**
+
+```r
+genes_vaf <- c(
+  "TP53", "ARID1A", "PIK3CA",
+  "CDH1", "KRAS", "CTNNB1", "RHOA"
+)
+plotVaf(maf = stad,
+        vafCol = "t_vaf",
+        genes = genes_vaf)
+```
+
+As medianas são de aproximadamente **42% em TP53** e **20% em RHOA**. Cada ponto representa uma observação de variante.
+
+::: takeaway
+Qual gene tem a linha central da caixa mais alta, TP53 ou RHOA?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- TP53. A linha central indica a mediana da VAF, cerca de 42% em TP53 e 20% em RHOA.
+- Não. A fração de leituras depende da mistura de células e do número de cópias. A caixa delimita os quartis e a linha central marca a mediana. Compare os 211 registros de TP53 com os 22 de RHOA. A VAF isolada não estabelece clonalidade.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Coocorrência e exclusividade mútua {.pratica}
+
+:::::: columns
+::::: {.column width="60%"}
+
+<img src="figures/pratica/coocorrencia.png" alt="Coocorrência e exclusividade mútua na coorte TCGA-STAD">
+
+:::::
+::::: {.column width="40%"}
+
+**Associação e testes múltiplos**
+
+```r
+interactions <- somaticInteractions(
+  maf = stad, top = 25,
+  pvalue = c(0.05, 0.01),
+  plotPadj = TRUE,
+  returnAll = TRUE
+)
+```
+
+O verde indica coocorrência e o marrom indica exclusividade. O par **TTN e ARID1A** aparece em verde com asterisco (FDR < 0,01).
+
+::: takeaway
+O que o verde indica sobre as mutações em TTN e ARID1A?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- Elas aparecem juntas nas mesmas amostras com mais frequência do que esperaríamos ao acaso.
+- Tumores com muitos eventos têm mais oportunidades de apresentar alterações em ambos os genes. A associação pode refletir a carga mutacional ou o subtipo. O teste não demonstra interação molecular. O ponto indica FDR abaixo de 0,05 e o asterisco abaixo de 0,01.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Quais pares passam pelo filtro estatístico? {.pratica}
+
+:::::: columns
+::::: {.column width="50%"}
+
+**Como ler a razão de chances (OR)**
+
+A análise de 25 genes permite comparar 300 pares distintos.
+
+**OR maior que 1** indica que as alterações aparecem juntas com frequência maior que a esperada sob independência.
+
+**OR menor que 1** indica que elas aparecem juntas com frequência menor que a esperada.
+
+:::::
+::::: {.column width="50%"}
+
+**Direção e significância**
+
+```r
+interactions <- as.data.table(interactions)
+interactions_sig <- interactions[
+  !is.na(pAdj) & pAdj < 0.05
+][order(pAdj)]
+
+cooccurrence <- interactions_sig[
+  oddsRatio > 1]
+mutual_exclusivity <- interactions_sig[
+  oddsRatio < 1]
+```
+
+O valor de p ajustado define quais pares passam pelo filtro. A OR indica a direção da associação.
+
+::: takeaway
+Se o valor de p ajustado é 0,03, o par passa pelo filtro de 0,05?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- Sim. O valor 0,03 é menor que 0,05. A OR ajuda a interpretar a direção da associação.
+- Não. Confira também o valor ajustado. Uma tabela vazia significa que nenhum par atendeu aos critérios naquela direção. Não implica ausência de associação na população.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+
+
+## Como reproduzir e discutir os resultados? {.pratica}
+
+:::::: columns
+::::: {.column width="50%"}
+
+**Arquivos da análise**
+
+O script salva sete tabelas CSV em `results/`, além do objeto MAF e das versões dos pacotes.
+
+**Exercício final**
+
+Compare TP53 e RHOA. Use o oncoplot para descrever quantas amostras apresentam alterações e o gráfico de VAF para comparar as leituras.
+
+:::::
+::::: {.column width="50%"}
+
+**Frequência na coorte e VAF**
+
+```r
+saveRDS(stad, "results/TCGA_STAD_MAF.rds")
+capture.output(sessionInfo(),
+  file = "results/sessionInfo.txt")
+```
+
+TP53 aparece em **46%** das amostras e RHOA em **5%**. As medianas de VAF são de aproximadamente **42%** e **20%**, respectivamente.
+
+::: takeaway
+Para saber quantas amostras têm alteração em TP53, usamos o oncoplot ou o gráfico de VAF?
+:::
+
+:::::
+::::::
+
+::: source
+TCGA-STAD, análise de Rubem Ferreira da Silva com [maftools](https://doi.org/10.1101/gr.239244.118)
+:::
+
+::: notes
+**Discussão**
+
+- O oncoplot. Ele mostra a frequência nas amostras. A VAF mede a proporção de leituras que sustentam a variante.
+- A frequência por gene usa as 431 amostras. Cada VAF usa as leituras REF e ALT da variante naquela amostra. Encerre pedindo uma conclusão descritiva e uma hipótese que exigiria dados adicionais.
+
+**Fontes**
+
+- Saídas da aula com TCGA-STAD.maf.gz e [documentação do maftools](https://bioconductor.org/packages/maftools/).
+:::
+

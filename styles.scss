@@ -1,0 +1,56 @@
+/*-- scss:defaults --*/
+$body-bg: #ffffff;
+$body-color: #173b48;
+$link-color: #16877d;
+$presentation-heading-color: #173b48;
+$font-family-sans-serif: Arial, Helvetica, sans-serif;
+$presentation-font-size-root: 36px;
+$presentation-heading-font-weight: 700;
+$presentation-h2-font-size: 1.62em;
+$presentation-line-height: 1.28;
+$presentation-block-margin: 20px;
+
+/*-- scss:rules --*/
+.reveal .slides { text-align: left; }
+.reveal .slides section { padding-top: 12px; }
+.reveal h2 { letter-spacing: -0.035em; margin: 0 0 24px 0; line-height: 1.08; }
+.reveal h2:after { content: ""; display: block; width: 112px; height: 5px; background: #16877d; margin-top: 16px; }
+.reveal .columns { gap: 0; align-items: center; }
+.reveal .column { padding-right: 20px; box-sizing: border-box; }
+.reveal .column:last-child { padding-right: 0; }
+.reveal .column img { width: 100%; margin: 0; display: block; }
+.reveal img { box-shadow: none; border: 0; }
+.reveal .lead { font-size: 1.07em; line-height: 1.35; margin: 0 0 20px; color: #173b48; }
+.reveal .point { margin: 0 0 19px; line-height: 1.3; }
+.reveal .point strong { color: #16877d; }
+.reveal .takeaway { border-left: 6px solid #16877d; padding: 12px 22px; background: #eef6f5; margin: 20px 0 0; font-size: .83em; line-height: 1.35; }
+.reveal .source { position: absolute; left: 0; bottom: 2px; right: 80px; font-size: 18px; color: #667e89; line-height: 1.22; }
+.reveal .source a { color: #667e89; text-decoration: underline; text-underline-offset: 3px; }
+.reveal .cover h2 { font-size: 2.04em; margin-top: 40px; max-width: 100%; }
+.reveal .cover h2:after { display:none; }
+.reveal .cover .lead { color: #43879c; font-size: 1.16em; }
+.reveal .cover .author { font-size: .86em; color: #173b48; margin-top: 56px; }
+.reveal .cover .columns { margin-top: 25px; }
+.reveal .cover .column img { max-height: 540px; }
+.reveal .caption { font-size: .58em; color: #667e89; margin-top: 2px; }
+.reveal table { margin: 20px 0; width: 100%; font-size: .72em; border-collapse: collapse; }
+.reveal table th { background: #173b48; color: white; font-weight: 600; }
+.reveal table td, .reveal table th { padding: 13px 10px; border: 0; text-align: left; vertical-align: middle; }
+.reveal table tr:nth-child(even) td { background: #eef5f5; }
+.reveal .table-tight { font-size: .82em; }
+.reveal .table-tight table { font-size: .65em; }
+.reveal .mono { font-family: monospace; font-size: .8em; color: #173b48; background: #eef5f5; padding: 16px; border-radius: 6px; }
+.reveal .slide-number { color: #173b48 !important; background-color: #fff !important; font-size: 18px !important; }
+.reveal .progress { color: #16877d; }
+.reveal pre.vcf-example { width: 100%; box-sizing: border-box; margin: 16px 0; box-shadow: none; line-height: 1.5; white-space: pre; font-size: .79em; }
+.reveal .pratica .columns {height:670px}
+.reveal .pratica .column {font-size:30px}
+.reveal .pratica .column img {width:98%;max-height:650px;object-fit:contain;cursor:zoom-in}
+.reveal .pratica pre, .reveal .pratica div.sourceCode {width:100%;font-size:24px;line-height:1.33;box-shadow:none;margin:10px 0;}
+.reveal .pratica pre code {max-height:none;font-size:inherit;line-height:inherit}
+.reveal .pratica strong {color:#12786e}
+.reveal .pratica .takeaway {font-size:28px}
+.reveal .pratica pre code span {white-space:pre-wrap!important}
+dialog#ampliar {padding:0;border:none;cursor:zoom-out;background:white}
+dialog#ampliar::backdrop {background:#173b48d9}
+dialog#ampliar img {display:block;width:94vw;height:92vh;object-fit:contain}

@@ -1,0 +1,559 @@
+## Análise de variantes somáticas em câncer {.cover}
+
+
+:::::: {.columns}
+
+::::: {.column width="50%"}
+
+::: {.lead}
+Da chamada de variantes à interpretação biológica
+:::
+
+Fundamentos e prática em R com maftools
+
+::: {.author}
+**Rubem Ferreira da Silva**
+
+MSc em Oncologia e Ciências Médicas
+:::
+
+
+:::::
+
+::::: {.column width="50%"}
+
+<img src="figures/01-dna.svg" alt="Representação esquemática de dupla hélice com uma substituição de base">
+
+:::::
+
+::::::
+
+::: {.notes}
+**Abertura:** apresentar a pergunta da aula: como uma diferença observada no sequenciamento se transforma em uma informação biologicamente interpretável? Explique que usaremos DNA tumoral como referência conceitual e, na etapa prática futura, um MAF público de câncer gástrico. Todas as figuras são esquemas didáticos originais, sem dados de pacientes.
+:::
+
+
+## Mutação, variante, SNV e SNP
+
+:::::: {.columns}
+
+::::: {.column width="42%"}
+
+::: {.point}
+**Variante:** diferença em relação a uma sequência de referência.
+:::
+::: {.point}
+**Mutação:** evento de alteração do DNA ou, em oncologia, a alteração resultante.
+:::
+::: {.point}
+**SNV:** variação de um único nucleotídeo.
+:::
+::: {.point}
+**SNP:** SNV polimórfica na população.
+:::
+
+
+:::::
+
+::::: {.column width="58%"}
+
+<img src="figures/02-snv.svg" alt="Substituição de C por T na sequência de referência">
+
+:::::
+
+::::::
+
+::: {.source}
+Fonte: [NHGRI, Genetics Glossary](https://www.genome.gov/genetics-glossary).
+:::
+
+::: {.notes}
+Explique que o genoma de referência é uma representação, não um genoma universal normal. SNP é frequentemente associado a frequência populacional de pelo menos 1%, mas o uso moderno não é uniforme. No MAF, Variant_Type = SNP pode significar uma substituição de uma base, sem afirmar que é um polimorfismo comum. A variante pode ser somática ou germinativa.
+:::
+
+
+## Principais tipos de variantes
+
+:::::: {.columns}
+
+::::: {.column width="40%"}
+
+::: {.point}
+**SNV:** substituição de uma base.
+:::
+::: {.point}
+**Indel:** pequena inserção ou deleção.
+:::
+::: {.point}
+**CNV:** alteração no número de cópias de uma região.
+:::
+::: {.point}
+**SV:** rearranjo estrutural, como inversão ou translocação.
+:::
+
+
+:::::
+
+::::: {.column width="60%"}
+
+<img src="figures/03-types.svg" alt="Comparação de SNV, inserção, deleção, ganho de cópias e inversão">
+
+:::::
+
+::::::
+
+::: {.source}
+Fonte: [NHGRI, Genetics Glossary](https://www.genome.gov/genetics-glossary).
+:::
+
+::: {.notes}
+As categorias podem se sobrepor: uma CNV pode ser uma variante estrutural. SV costuma abranger eventos maiores, frequentemente a partir de 50 pb, dependendo da ferramenta. O Mutect2 tem foco em SNVs e indels curtos; CNVs e SVs requerem métodos apropriados. Os hífens no desenho representam lacunas de alinhamento, não a codificação VCF.
+:::
+
+
+## Variantes germinativas e somáticas
+
+:::::: {.columns}
+
+::::: {.column width="42%"}
+
+::: {.point}
+**Germinativas:** presentes na linhagem germinativa e geralmente em diversos tecidos do indivíduo.
+:::
+::: {.point}
+**Somáticas:** adquiridas após a fecundação e presentes em um subconjunto de células.
+:::
+
+
+:::::
+
+::::: {.column width="58%"}
+
+<img src="figures/04-origin.svg" alt="Comparação de uma variante presente em múltiplas células com variante somática em um clone">
+
+:::::
+
+::::::
+::: {.takeaway}
+A comparação tumor–normal é uma estratégia para reduzir a confusão entre variantes adquiridas e herdadas.
+:::
+
+::: {.source}
+Fonte: [NHGRI, Somatic Mutation](https://www.genome.gov/genetics-glossary/Somatic-Mutation).
+:::
+
+::: {.notes}
+A amostra normal pareada costuma ser sangue ou outro tecido não tumoral. Uma variante germinativa pode aparecer no tumor e no normal; a origem somática requer evidência. Tumor-only pode deixar variantes germinativas residuais. Normal pareado também tem limitações, incluindo contaminação tumoral ou hematopoiese clonal.
+:::
+
+
+## Driver e passenger mutations
+
+:::::: {.columns}
+
+::::: {.column width="42%"}
+
+::: {.point}
+**Driver:** alteração que contribui para a seleção e expansão de um clone tumoral.
+:::
+::: {.point}
+**Passenger:** alteração que acompanha a evolução do tumor sem conferir vantagem seletiva naquele contexto.
+:::
+
+
+:::::
+
+::::: {.column width="58%"}
+
+<img src="figures/05-clones.svg" alt="Evolução clonal ilustrativa com driver em vermelho e variantes adicionais em laranja">
+
+:::::
+
+::::::
+::: {.takeaway}
+Frequência mutacional e papel oncogênico são perguntas diferentes.
+:::
+
+::: {.source}
+Fonte: [Vogelstein et al., Science, 2013](https://doi.org/10.1126/science.1235122).
+:::
+
+::: {.notes}
+Um driver pode alterar proliferação, sobrevivência ou outras propriedades do clone. Passageiras podem ser carregadas pela expansão clonal. Uma variante frequente em um gene grande não é automaticamente driver. A classificação é contextual e depende de evidências moleculares e funcionais.
+:::
+
+
+## Workflow de chamada de variantes
+
+:::::: {.columns}
+
+::::: {.column width="37%"}
+
+::: {.point}
+**Chamada:** o algoritmo avalia evidências de alelos diferentes da referência.
+:::
+::: {.point}
+**Filtragem:** reduz sinais incompatíveis com variantes somáticas confiáveis.
+:::
+::: {.point}
+**Anotação:** atribui contexto biológico aos candidatos.
+:::
+
+
+:::::
+
+::::: {.column width="63%"}
+
+<img src="figures/06-workflow.svg" alt="Fluxo FASTQ BAM Mutect2 VCF filtrado VCF anotado e MAF">
+
+:::::
+
+::::::
+
+::: {.source}
+Fonte: [GATK, Somatic short variant discovery](https://gatk.broadinstitute.org/hc/en-us/articles/360035894731-Somatic-short-variant-discovery-SNVs-Indels).
+:::
+
+::: {.notes}
+Workflow simplificado para DNA tumoral. Após alinhamento (por exemplo, BWA-MEM) há marcação de duplicatas e, quando apropriado, recalibração. Mutect2 pode usar normal pareado, painel de normais e recurso germinativo. Estimar contaminação e modelar artefatos de orientação, quando indicado, alimenta FilterMutectCalls. Anotação e conversão para MAF são downstream, não etapas internas de chamada.
+:::
+
+
+## Cobertura e profundidade
+
+:::::: {.columns}
+
+::::: {.column width="41%"}
+
+::: {.point}
+**Profundidade:** número de reads elegíveis que cobrem uma posição.
+:::
+::: {.point}
+**Amplitude de cobertura:** proporção da região-alvo coberta a uma profundidade mínima definida.
+:::
+::: {.takeaway}
+Neste exemplo: 7 de 10 bases têm profundidade ≥ 2×. Amplitude de cobertura = 70%.
+:::
+
+
+:::::
+
+::::: {.column width="59%"}
+
+<img src="figures/07-depth.svg" alt="Cinco reads alinhadas em dez bases, com profundidade por posição de 1, 2, 3, 4, 4, 5, 4, 2, 1, 0">
+
+:::::
+
+::::::
+
+::: {.source}
+Fonte: [Sims et al., Nature Reviews Genetics, 2014](https://doi.org/10.1038/nrg3642).
+:::
+
+::: {.notes}
+A profundidade média do exemplo é 26/10 = 2,6×. Para amplitude de cobertura, o denominador corresponde à região-alvo, incluindo posições sem reads. A profundidade observada depende da definição de reads elegíveis, qualidade e política de duplicatas. Os valores são apenas didáticos, não limiares recomendados.
+:::
+
+
+## Frequência alélica da variante (VAF)
+
+:::::: {.columns}
+
+::::: {.column width="41%"}
+
+::: {.point}
+**VAF:** fração das leituras elegíveis de um locus que sustentam o alelo alternativo.
+:::
+::: {.lead}
+**VAF = AD<sub>ALT</sub> / (AD<sub>REF</sub> + AD<sub>ALT</sub>)**
+:::
+::: {.takeaway}
+Exemplo bialélico: 3 reads alternativas e 7 de referência. VAF = 30%.
+:::
+
+
+:::::
+
+::::: {.column width="59%"}
+
+<img src="figures/08-vaf.svg" alt="Dez reads no mesmo locus, três com alelo alternativo T e sete com referência C">
+
+:::::
+
+::::::
+
+::: {.source}
+Fonte: [GATK, Mutect2](https://gatk.broadinstitute.org/hc/en-us/articles/360037593851-Mutect2); [VCF specification](https://samtools.github.io/hts-specs/).
+:::
+
+::: {.notes}
+AD é a contagem de reads por alelo conforme a implementação. Em VCF real, DP pode diferir da soma do AD por filtros e reads ambíguas. A VAF não equivale à fração de células tumorais: pureza, ploidia, número de cópias e subclonalidade influenciam o valor. O exemplo considera um único ALT.
+:::
+
+
+## Qualidade e filtragem de variantes
+
+:::::: {.columns}
+
+::::: {.column width="42%"}
+
+::: {.point}
+**Evidência:** profundidade, leituras alternativas, qualidade de base e de mapeamento.
+:::
+::: {.point}
+**Artefatos:** viés de orientação, extremidades de reads e contextos repetitivos.
+:::
+::: {.point}
+**FILTER:** registra o resultado de filtros definidos pelo caller.
+:::
+
+
+:::::
+
+::::: {.column width="58%"}
+
+<img src="figures/09-qc.svg" alt="Comparação esquemática de evidência distribuída e variante concentrada no extremo de leituras">
+
+:::::
+
+::::::
+::: {.takeaway}
+A mesma VAF pode ser observada em uma variante real ou em um artefato.
+:::
+
+::: {.source}
+Fonte: [GATK, FilterMutectCalls](https://gatk.broadinstitute.org/hc/en-us/articles/4404607509403-FilterMutectCalls).
+:::
+
+::: {.notes}
+O GATK usa modelos de contaminação, evidência de erro, orientação e outros fatores. DP e VAF isolados não provam origem somática. PASS indica aprovação nos filtros aplicados; não é garantia de verdade biológica. Não recomendar limiares universais de DP ou VAF; dependem do ensaio e objetivo.
+:::
+
+
+## Formato VCF
+
+Arquivo que descreve variantes em relação a uma referência genômica.
+
+<pre class="mono vcf-example">##fileformat=VCFv4.2
+#CHROM   POS   ID   REF   ALT   QUAL   FILTER   INFO   FORMAT   TUMOR
+7        140   .    C     T     60     PASS     .      AD:DP    7,3:10</pre>
+
+| Campos | O que representam |
+|---|---|
+| CHROM, POS | Cromossomo e posição (1-based) |
+| REF, ALT | Alelo de referência e alternativo |
+| QUAL, FILTER | Qualidade do registro e estado da filtragem |
+| INFO, FORMAT | Anotações do registro e definição dos campos por amostra |
+| AD, DP | Profundidade por alelo e profundidade total da amostra |
+
+::: {.caption}
+Registro fictício e simplificado, exclusivamente didático.
+:::
+
+::: {.source}
+Fonte: [GA4GH, VCF specification](https://samtools.github.io/hts-specs/).
+:::
+
+::: {.notes}
+Explique que o VCF é delimitado por tabulação, contém metadados ## e cabeçalho #CHROM. O exemplo está espaçado para leitura e omite metadados obrigatórios para definir AD e DP. QUAL é uma medida de qualidade do registro, geralmente em escala Phred, quando fornecida; alguns callers somáticos deixam QUAL ausente. FILTER = . significa que filtros não foram aplicados ou são desconhecidos; PASS indica que passou pelos filtros. A posição é fictícia.
+:::
+
+
+## Anotação funcional
+
+:::::: {.columns}
+
+::::: {.column width="42%"}
+
+::: {.point}
+**VEP, SnpEff e ANNOVAR:** ferramentas que relacionam variantes a genes, transcritos e consequências previstas.
+:::
+::: {.point}
+**Contexto:** uma mesma alteração pode afetar transcritos distintos de formas diferentes.
+:::
+::: {.takeaway}
+Registrar a versão do genoma, a anotação de transcritos e os bancos utilizados.
+:::
+
+
+:::::
+
+::::: {.column width="58%"}
+
+<img src="figures/11-annotation.svg" alt="Variante na mesma posição que sobrepõe um éxon em um transcrito e um íntron em outro">
+
+:::::
+
+::::::
+
+::: {.source}
+Fontes: [McLaren et al., 2016](https://doi.org/10.1186/s13059-016-0974-4); [Cingolani et al., 2012](https://doi.org/10.4161/fly.19695); [Wang et al., 2010](https://doi.org/10.1093/nar/gkq603).
+:::
+
+::: {.notes}
+Anotar não significa classificar uma variante como patogênica. VEP, SnpEff e ANNOVAR usam diferentes bancos, nomenclaturas e opções de seleção de transcritos. Uma posição pode ter consequências múltiplas. Consistência entre o assembly e o banco de transcritos é fundamental.
+:::
+
+
+## Consequências das variantes
+
+:::::: {.columns}
+
+::::: {.column width="38%"}
+
+::: {.point}
+**Synonymous:** não altera o aminoácido.
+:::
+::: {.point}
+**Missense:** substitui um aminoácido.
+:::
+::: {.point}
+**Nonsense:** introduz um códon de parada prematuro.
+:::
+::: {.point}
+**Frameshift:** altera o quadro de leitura.
+:::
+
+
+:::::
+
+::::: {.column width="62%"}
+
+<img src="figures/12-effects.svg" alt="Exemplos de códons GAA para GAG, GTA e TAA, e alteração do quadro de leitura por inserção">
+
+:::::
+
+::::::
+
+::: {.source}
+Fonte: [Ensembl, Calculated variant consequences](https://www.ensembl.org/info/genome/variation/prediction/predicted_data.html).
+:::
+
+::: {.notes}
+Os códons são exemplos de DNA codificante. Uma indel em região codificante cujo tamanho líquido não é múltiplo de três causa frameshift; uma indel em fase pode adicionar ou remover aminoácidos sem alterar o quadro. Variantes synonymous podem afetar splicing ou estabilidade. Nonsense pode provocar degradação por NMD, conforme a posição. Outras consequências importantes incluem splice site e UTR.
+:::
+
+
+## Impacto funcional e evidências
+
+:::::: {.columns}
+
+::::: {.column width="40%"}
+
+::: {.point}
+**Impacto previsto:** classificação heurística das consequências nos transcritos.
+:::
+::: {.point}
+**Preditores:** SIFT e PolyPhen-2 ajudam a priorizar alterações, principalmente missense.
+:::
+::: {.takeaway}
+Uma classificação HIGH não demonstra, sozinha, patogenicidade, oncogenicidade ou ação terapêutica.
+:::
+
+
+:::::
+
+::::: {.column width="60%"}
+
+<img src="figures/13-impact.svg" alt="Categorias de impacto do VEP e tipos complementares de evidência">
+
+:::::
+
+::::::
+
+::: {.source}
+Fonte: [Ensembl, Calculated variant consequences](https://www.ensembl.org/info/genome/variation/prediction/predicted_data.html).
+:::
+
+::: {.notes}
+As categorias HIGH, MODERATE, LOW e MODIFIER são rótulos de impacto previstos pelo VEP e ferramentas similares. A interpretação depende do mecanismo do gene, transcrito, tumor, frequência, evidência experimental e literatura. MODIFIER não significa ausência de função; variantes regulatórias podem ser relevantes. Predições não substituem validação experimental.
+:::
+
+
+## Bancos de dados de variantes
+
+:::::: {.columns}
+
+::::: {.column width="38%"}
+
+::: {.point}
+**gnomAD:** frequências populacionais.
+:::
+::: {.point}
+**dbSNP:** registros e identificadores rs.
+:::
+::: {.point}
+**COSMIC:** alterações somáticas em câncer.
+:::
+::: {.point}
+**ClinVar:** interpretações clínicas submetidas e seu nível de revisão.
+:::
+
+
+:::::
+
+::::: {.column width="62%"}
+
+<img src="figures/14-databases.svg" alt="Comparação das finalidades de gnomAD, dbSNP, COSMIC e ClinVar">
+
+:::::
+
+::::::
+
+::: {.source}
+Fontes: [gnomAD](https://gnomad.broadinstitute.org/), [dbSNP](https://www.ncbi.nlm.nih.gov/snp/), [COSMIC](https://cancer.sanger.ac.uk/cosmic), [ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/).
+:::
+
+::: {.notes}
+Esses recursos respondem a perguntas diferentes. Uma variante registrada no dbSNP não é necessariamente benigna. ClinVar pode ter interpretações conflitantes e diferentes classificações germinativas e somáticas. gnomAD não é um conjunto puramente saudável e pode ter sub-representação de ancestralidades. COSMIC cataloga variantes em câncer, não apenas drivers. Verificar versão, licenças e acesso antes de reutilizar dados.
+:::
+
+
+## Formato MAF e análise mutacional
+
+Tabela de variantes anotadas que permite comparar alterações entre amostras tumorais.
+
+
+:::::: {.columns}
+
+::::: {.column width="53%"}
+
+::: {.table-tight}
+| Hugo_Symbol | Variant_Classification | Tumor_Sample_Barcode |
+|---|---|---|
+| TP53 | Missense_Mutation | T01 |
+| ARID1A | Frame_Shift_Del | T03 |
+| TP53 | Nonsense_Mutation | T04 |
+:::
+
+::: {.caption}
+Recorte fictício. Um MAF completo inclui coordenadas, alelos e outros campos.
+:::
+
+::: {.takeaway}
+Na próxima etapa: importar um MAF real do TCGA-STAD e caracterizar seu perfil mutacional com maftools.
+:::
+
+
+:::::
+
+::::: {.column width="47%"}
+
+<img src="figures/15-oncoplot.svg" alt="Oncoplot fictício com genes em linhas e amostras tumorais em colunas">
+
+::: {.caption}
+Oncoplot construído a partir do recorte fictício.
+:::
+
+:::::
+
+::::::
+
+::: {.source}
+Fontes: [GDC MAF Format](https://docs.gdc.cancer.gov/Data/File_Formats/MAF_Format/); [Mayakonda et al., 2018](https://doi.org/10.1101/gr.239244.118).
+:::
+
+::: {.notes}
+O MAF (Mutation Annotation Format) é uma tabela de variantes anotadas. Mostre Hugo_Symbol, Chromosome, Start_Position, End_Position, Reference_Allele, Tumor_Seq_Allele2, Variant_Type, Variant_Classification e Tumor_Sample_Barcode como campos relevantes. Os campos variam por origem e versão. O GDC agrega VCFs anotados por projeto e pipeline e disponibiliza MAF somático de acesso aberto com filtros de mascaramento. O pacote maftools importa arquivos MAF. Explique que o oncoplot é um esquema construído a partir do recorte fictício e não representa dados do TCGA. A amostra T02 ilustra ausência de alterações registradas nos dois genes, sem inferir ausência de mutação no restante do genoma.
+:::
+

@@ -1,0 +1,21 @@
+---
+pagetitle: "Análise de variantes somáticas em câncer"
+---
+
+{{< include modules/01-conceitual.qmd >}}
+
+{{< include modules/02-pratica.qmd >}}
+
+```{=html}
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+ const dlg=document.createElement("dialog");
+ dlg.id="ampliar";
+ document.body.append(dlg);
+ dlg.onclick=()=>dlg.close();
+ document.querySelectorAll(".pratica img").forEach(img=>{
+ img.onclick=()=>{const big=new Image();big.src=img.currentSrc||img.src;big.alt=img.alt;dlg.replaceChildren(big);dlg.showModal()};
+ });
+});
+</script>
+```

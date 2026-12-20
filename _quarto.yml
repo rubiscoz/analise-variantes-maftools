@@ -1,0 +1,22 @@
+project:
+  type: default
+  output-dir: _output
+  render:
+    - index.qmd
+format:
+  revealjs:
+    theme: [simple, styles.scss]
+    width: 1600
+    height: 900
+    margin: 0.06
+    center: false
+    transition: fade
+    slide-number: c/t
+    controls: true
+    progress: true
+    menu: true
+    embed-resources: true
+    hash: true
+    overview: true
+    preview-links: false
+lang: pt-BR
